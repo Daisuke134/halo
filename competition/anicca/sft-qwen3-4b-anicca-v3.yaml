@@ -1,0 +1,61 @@
+# Anicca - Halo SFT v3 - Qwen3-4B LoRA, mixed system/no-system condition.
+# Same hyper-parameters as the run that produced DAsddss/qwen3-4b-anicca-craving-v3:
+# no packing (one example per sequence), 6 epochs, lr 2e-4, 120 optimization steps.
+# The dataset drops the system instruction from half the rows, which is what let
+# the model internalise the four-key JSON reply (tuned-nosys 80/80 vs base-nosys
+# 0/80, eval jobs 6b1c198583f78225c49cadd2 / 6b1c120e83f78225c49c7dad).
+#
+# Reproduce: run from the checkout root (whitehalo mounts it at /workspace):
+#   whitehalo launch sft competition/anicca/sft-qwen3-4b-anicca-v3.yaml -n 1 --arch hopper -- --report_to=none
+
+# --- Model ---
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+
+# --- Dataset (path is relative to /workspace, the checkout root) ---
+dataset:
+  - competition/anicca/seed-mix.jsonl
+conversation_field: messages
+assistant_message_template: "<|im_start|>assistant\n"
+test_size: 0.01
+
+# --- LoRA ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+
+# --- Training ---
+per_device_train_batch_size: 4
+gradient_accumulation_steps: 4
+num_train_epochs: 6.0
+learning_rate: 2.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 16
+gradient_checkpointing: true
+
+# --- Sequence length & packing ---
+max_length: 2048
+packing: false
+
+# --- Output ---
+output_dir: /outputs/sft-v3
+eval_strategy: "no"
+save_strategy: steps
+save_steps: 120
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+
+# --- Data loading ---
+dataloader_num_workers: 4
